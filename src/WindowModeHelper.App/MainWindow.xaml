@@ -1,0 +1,403 @@
+<Window x:Class="WindowModeHelper.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WindowModeHelper - 強制ウィンドウモード切替"
+        Width="980"
+        Height="660"
+        MinWidth="840"
+        MinHeight="560"
+        Background="{StaticResource BgPrimary}"
+        Foreground="{StaticResource TextPrimary}"
+        WindowStartupLocation="CenterScreen"
+        Closing="MainWindow_OnClosing"
+        Closed="MainWindow_OnClosed">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ヘッダー -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="WindowModeHelper"
+                           FontSize="22"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimary}"/>
+                <TextBlock Text="Steamゲームなどのウィンドウ化・仮想ウィンドウ化・フルスクリーン化を外部から安全に強制切替します"
+                           FontSize="12"
+                           Foreground="{StaticResource TextSecondary}"
+                           Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="HotkeySettingsButton"
+                        Content="ホットキー設定"
+                        Style="{StaticResource BaseButton}"
+                        Click="HotkeySettingsButton_OnClick"
+                        Margin="0,0,8,0"
+                        Padding="14,8"/>
+                <Button x:Name="RefreshButton"
+                        Content="一覧を更新"
+                        Style="{StaticResource BaseButton}"
+                        Click="RefreshButton_OnClick"
+                        Padding="14,8"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- メインコンテンツ -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.15*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左ペイン：起動中ウィンドウ一覧 -->
+            <Border Grid.Column="0"
+                    Background="{StaticResource BgCard}"
+                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="起動中のウィンドウ"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,8"/>
+
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <TextBox x:Name="SearchTextBox"
+                                 Style="{StaticResource DarkTextBox}"
+                                 TextChanged="SearchTextBox_OnTextChanged"
+                                 ToolTip="タイトルやプロセス名で絞り込み"/>
+                        <TextBlock Text="プロセス名・ウィンドウタイトルで検索..."
+                                   Foreground="{StaticResource TextSecondary}"
+                                   IsHitTestVisible="False"
+                                   VerticalAlignment="Center"
+                                   Margin="10,0,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text.Length, ElementName=SearchTextBox}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+
+                    <ListBox x:Name="WindowListBox"
+                             Grid.Row="2"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="WindowListBox_OnSelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0,0,0,6"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ItemBorder"
+                                                    Background="{StaticResource BgInput}"
+                                                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="10,8"
+                                                    Cursor="Hand">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource BgCardHover}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#1E293B"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Image Grid.Column="0"
+                                           Source="{Binding Icon}"
+                                           Width="22"
+                                           Height="22"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}"
+                                                   Foreground="{StaticResource TextPrimary}"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding SubInfo}"
+                                                   Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Border Background="#263147"
+                                                CornerRadius="4"
+                                                Padding="6,2"
+                                                Margin="0,0,4,0"
+                                                Visibility="{Binding WatchVisibility}">
+                                            <TextBlock Text="維持"
+                                                       FontSize="10"
+                                                       Foreground="{StaticResource AccentAmber}"
+                                                       FontWeight="Bold"/>
+                                        </Border>
+                                        <Border Background="#232B3D"
+                                                CornerRadius="4"
+                                                Padding="6,2">
+                                            <TextBlock Text="{Binding ModeLabel}"
+                                                       FontSize="10"
+                                                       Foreground="{StaticResource TextSecondary}"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- 右ペイン：操作パネル -->
+            <Border Grid.Column="2"
+                    Background="{StaticResource BgCard}"
+                    BorderBrush="{StaticResource BorderBrushSubtle}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- 選択中ウィンドウ情報 -->
+                        <TextBlock Text="選択中のウィンドウ"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6"/>
+
+                        <Border Background="{StaticResource BgInput}"
+                                BorderBrush="{StaticResource BorderBrushSubtle}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10"
+                                Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock x:Name="SelectedTitleText"
+                                           Text="左の一覧から対象を選択してください"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="SelectedDetailText"
+                                           Text="プロセス: - / サイズ: -"
+                                           Foreground="{StaticResource TextSecondary}"
+                                           FontSize="12"
+                                           Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3種モード切替ボタン -->
+                        <TextBlock Text="表示モード強制切替"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"/>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Button x:Name="WindowedButton"
+                                    Grid.Column="0"
+                                    Content="ウィンドウ化"
+                                    Background="{StaticResource AccentBlue}"
+                                    BorderThickness="0"
+                                    Style="{StaticResource BaseButton}"
+                                    Click="WindowedButton_OnClick"/>
+
+                            <Button x:Name="BorderlessButton"
+                                    Grid.Column="2"
+                                    Content="仮想ウィンドウ"
+                                    Background="{StaticResource AccentPurple}"
+                                    BorderThickness="0"
+                                    Style="{StaticResource BaseButton}"
+                                    Click="BorderlessButton_OnClick"/>
+
+                            <Button x:Name="FullscreenButton"
+                                    Grid.Column="4"
+                                    Content="フルスクリーン"
+                                    Background="{StaticResource AccentGreen}"
+                                    BorderThickness="0"
+                                    Style="{StaticResource BaseButton}"
+                                    Click="FullscreenButton_OnClick"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Button x:Name="RestoreButton"
+                                    Grid.Column="0"
+                                    Content="元に戻す (Restore)"
+                                    Style="{StaticResource BaseButton}"
+                                    Click="RestoreButton_OnClick"/>
+
+                            <Button x:Name="AltEnterButton"
+                                    Grid.Column="2"
+                                    Content="Alt+Enter を送信"
+                                    Style="{StaticResource BaseButton}"
+                                    Click="AltEnterButton_OnClick"/>
+                        </Grid>
+
+                        <!-- 詳細設定 -->
+                        <TextBlock Text="詳細設定"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"/>
+
+                        <TextBlock Text="ウィンドウ化時の解像度"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12"
+                                   Margin="0,0,0,4"/>
+                        <ComboBox x:Name="ResolutionPresetComboBox"
+                                  Margin="0,0,0,8"
+                                  Padding="8,6"
+                                  SelectionChanged="ResolutionPresetComboBox_OnSelectionChanged">
+                            <ComboBoxItem Content="1280 x 720 (HD)" Tag="1280x720" IsSelected="True"/>
+                            <ComboBoxItem Content="1600 x 900 (HD+)" Tag="1600x900"/>
+                            <ComboBoxItem Content="1920 x 1080 (Full HD)" Tag="1920x1080"/>
+                            <ComboBoxItem Content="2560 x 1440 (WQHD)" Tag="2560x1440"/>
+                            <ComboBoxItem Content="カスタムサイズ" Tag="custom"/>
+                        </ComboBox>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox x:Name="WidthTextBox"
+                                     Grid.Column="0"
+                                     Text="1280"
+                                     Style="{StaticResource DarkTextBox}"/>
+                            <TextBlock Grid.Column="1"
+                                       Text=" × "
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextSecondary}"
+                                       Margin="6,0"/>
+                            <TextBox x:Name="HeightTextBox"
+                                     Grid.Column="2"
+                                     Text="720"
+                                     Style="{StaticResource DarkTextBox}"/>
+                        </Grid>
+
+                        <TextBlock Text="対象モニター"
+                                   Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12"
+                                   Margin="0,0,0,4"/>
+                        <ComboBox x:Name="MonitorComboBox"
+                                  Margin="0,0,0,12"
+                                  Padding="8,6"/>
+
+                        <CheckBox x:Name="WatchReapplyCheckBox"
+                                  Content="強制維持（ゲームが元に戻す場合に自動再適用）"
+                                  Style="{StaticResource DarkCheckBox}"
+                                  Checked="WatchReapplyCheckBox_OnChanged"
+                                  Unchecked="WatchReapplyCheckBox_OnChanged"/>
+
+                        <CheckBox x:Name="ChangeResolutionCheckBox"
+                                  Content="フルスクリーン時にディスプレイ解像度を一時変更"
+                                  IsChecked="True"
+                                  Style="{StaticResource DarkCheckBox}"/>
+
+                        <CheckBox x:Name="TopMostFullscreenCheckBox"
+                                  Content="フルスクリーン時に最前面表示 (TopMost)"
+                                  IsChecked="True"
+                                  Style="{StaticResource DarkCheckBox}"/>
+
+                        <CheckBox x:Name="HotkeyEnabledCheckBox"
+                                  Content="グローバルホットキー有効"
+                                  IsChecked="True"
+                                  Style="{StaticResource DarkCheckBox}"
+                                  Checked="HotkeyEnabledCheckBox_OnChanged"
+                                  Unchecked="HotkeyEnabledCheckBox_OnChanged"/>
+
+                        <CheckBox x:Name="MinimizeToTrayCheckBox"
+                                  Content="閉じるボタン(×)でシステムトレイに最小化"
+                                  IsChecked="True"
+                                  Style="{StaticResource DarkCheckBox}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- フッター -->
+        <Border Grid.Row="2"
+                Background="{StaticResource BgCard}"
+                BorderBrush="{StaticResource BorderBrushSubtle}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,7"
+                Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusTextBlock"
+                           Grid.Column="0"
+                           Text="準備完了。対象のゲームを起動して一覧から選択してください。"
+                           Foreground="{StaticResource TextSecondary}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="HotkeySummaryTextBlock"
+                           Grid.Column="1"
+                           Text="ホットキー: Ctrl+Alt+1(窓) / 2(仮想) / 3(フル) / 0(戻す)"
+                           Foreground="{StaticResource TextSecondary}"
+                           FontSize="11"
+                           Margin="12,0,0,0"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
