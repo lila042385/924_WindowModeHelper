@@ -117,18 +117,22 @@ public static class WindowStyleHelper
         long exStyle,
         RectBounds bounds,
         int currentProcessId,
-        int windowProcessId)
+        int windowProcessId,
+        bool isMinimized = false,
+        bool includeAll = false)
     {
         if (windowProcessId == currentProcessId)
             return false;
 
-        if (string.IsNullOrWhiteSpace(title))
+        if ((style & NativeConstants.WS_CHILD) != 0)
             return false;
+
+        if (includeAll)
+        {
+            return isMinimized || (bounds.Width >= 80 && bounds.Height >= 40);
+        }
 
         if (ExcludedProcessNames.Contains(processName))
-            return false;
-
-        if ((style & NativeConstants.WS_CHILD) != 0)
             return false;
 
         if ((exStyle & NativeConstants.WS_EX_TOOLWINDOW) != 0)
@@ -137,7 +141,13 @@ public static class WindowStyleHelper
         if ((exStyle & NativeConstants.WS_EX_NOACTIVATE) != 0)
             return false;
 
-        if (bounds.Width < 120 || bounds.Height < 90)
+        var isLargeWindow = bounds.Width >= 640 && bounds.Height >= 480;
+        var hasAppOrPopup = (style & NativeConstants.WS_POPUP) != 0 || (exStyle & NativeConstants.WS_EX_APPWINDOW) != 0;
+        if (string.IsNullOrWhiteSpace(title) && !(isLargeWindow && hasAppOrPopup) && !isMinimized)
+            return false;
+
+        // 最小化中のウィンドウはWindows仕様上 160x28 になるためサイズチェックをスキップ
+        if (!isMinimized && (bounds.Width < 120 || bounds.Height < 90))
             return false;
 
         return true;

@@ -21,7 +21,7 @@ public sealed class WindowEnumerator
     /// <summary>
     /// 操作対象となり得る起動中ウィンドウの一覧を取得します。
     /// </summary>
-    public IReadOnlyList<WindowInfo> GetOpenWindows()
+    public IReadOnlyList<WindowInfo> GetOpenWindows(bool includeAll = false)
     {
         var currentPid = Environment.ProcessId;
         var results = new List<WindowInfo>();
@@ -31,17 +31,20 @@ public sealed class WindowEnumerator
             if (!NativeMethods.IsWindowVisible(hwnd))
                 return true;
 
-            // DWMでクローク（非表示UWP等）されているウィンドウは除外
-            if (NativeMethods.DwmGetWindowAttribute(hwnd, NativeConstants.DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0)
+            // DWMでクローク（非表示UWP等）されているウィンドウは除外（すべて表示時は含める）
+            if (!includeAll &&
+                NativeMethods.DwmGetWindowAttribute(hwnd, NativeConstants.DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 &&
+                cloaked != 0)
                 return true;
 
             var length = NativeMethods.GetWindowTextLength(hwnd);
-            if (length <= 0)
-                return true;
-
-            var sb = new StringBuilder(length + 1);
-            NativeMethods.GetWindowText(hwnd, sb, sb.Capacity);
-            var title = sb.ToString();
+            var title = string.Empty;
+            if (length > 0)
+            {
+                var sb = new StringBuilder(length + 1);
+                NativeMethods.GetWindowText(hwnd, sb, sb.Capacity);
+                title = sb.ToString();
+            }
 
             NativeMethods.GetWindowThreadProcessId(hwnd, out var pid);
             if (pid <= 0)
@@ -50,6 +53,7 @@ public sealed class WindowEnumerator
             if (!NativeMethods.GetWindowRect(hwnd, out var rect))
                 return true;
 
+            var isMinimized = NativeMethods.IsIconic(hwnd);
             var bounds = new RectBounds(rect.Left, rect.Top, rect.Right, rect.Bottom);
             var style = NativeMethods.GetWindowLongPtr(hwnd, NativeConstants.GWL_STYLE);
             var exStyle = NativeMethods.GetWindowLongPtr(hwnd, NativeConstants.GWL_EXSTYLE);
@@ -67,8 +71,12 @@ public sealed class WindowEnumerator
                 return true;
             }
 
-            if (!WindowStyleHelper.ShouldIncludeWindow(title, processName, style, exStyle, bounds, currentPid, pid))
+            if (!WindowStyleHelper.ShouldIncludeWindow(title, processName, style, exStyle, bounds, currentPid, pid, isMinimized, includeAll))
                 return true;
+
+            var displayTitle = string.IsNullOrWhiteSpace(title)
+                ? $"(タイトルなし) [{processName}]"
+                : title;
 
             var clientBounds = bounds;
             if (NativeMethods.GetClientRect(hwnd, out var clientRect))
@@ -83,14 +91,15 @@ public sealed class WindowEnumerator
 
             results.Add(new WindowInfo(
                 hwnd,
-                title,
+                displayTitle,
                 processName,
                 pid,
                 exePath,
                 bounds,
                 clientBounds,
                 estimatedMode,
-                monitor?.Handle ?? 0));
+                monitor?.Handle ?? 0,
+                isMinimized));
 
             return true;
         }, 0);

@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         InitializeNotifyIcon();
 
         Loaded += MainWindow_OnLoaded;
+        Activated += MainWindow_OnActivated;
     }
 
     private void LoadSettingsToUi()
@@ -80,6 +81,14 @@ public partial class MainWindow : Window
         InitializeHotkeys();
         RefreshMonitors();
         RefreshWindowList();
+    }
+
+    private void MainWindow_OnActivated(object? sender, EventArgs e)
+    {
+        if (_isInitialized)
+        {
+            RefreshWindowList();
+        }
     }
 
     private void InitializeHotkeys()
@@ -231,7 +240,8 @@ public partial class MainWindow : Window
     private void RefreshWindowList()
     {
         var selectedHandle = (WindowListBox.SelectedItem as WindowItemViewModel)?.Handle;
-        var windows = _windowEnumerator.GetOpenWindows();
+        var includeAll = ShowAllWindowsCheckBox.IsChecked == true;
+        var windows = _windowEnumerator.GetOpenWindows(includeAll);
 
         _allWindows.Clear();
         foreach (var w in windows)
@@ -424,6 +434,14 @@ public partial class MainWindow : Window
         SetStatus("ウィンドウ一覧を更新しました。");
     }
 
+    private void ShowAllWindowsCheckBox_OnChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isInitialized)
+        {
+            RefreshWindowList();
+        }
+    }
+
     private void SearchTextBox_OnTextChanged(object sender, TextChangedEventArgs e)
     {
         if (_isInitialized)
@@ -541,14 +559,18 @@ public partial class MainWindow : Window
         {
             Info = info;
             Icon = icon;
-            SubInfo = $"{info.ProcessName}.exe  |  {info.Bounds.Width}×{info.Bounds.Height}";
-            ModeLabel = info.EstimatedMode switch
-            {
-                WindowMode.Windowed => "ウィンドウ",
-                WindowMode.Borderless => "仮想窓",
-                WindowMode.Fullscreen => "フル画面",
-                _ => "不明"
-            };
+            SubInfo = info.IsMinimized
+                ? $"{info.ProcessName}.exe  |  最小化中"
+                : $"{info.ProcessName}.exe  |  {info.Bounds.Width}×{info.Bounds.Height}";
+            ModeLabel = info.IsMinimized
+                ? "最小化"
+                : info.EstimatedMode switch
+                {
+                    WindowMode.Windowed => "ウィンドウ",
+                    WindowMode.Borderless => "仮想窓",
+                    WindowMode.Fullscreen => "フル画面",
+                    _ => "不明"
+                };
             WatchVisibility = isWatching ? Visibility.Visible : Visibility.Collapsed;
         }
     }

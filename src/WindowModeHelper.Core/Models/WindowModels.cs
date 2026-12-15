@@ -41,7 +41,8 @@ public sealed record WindowInfo(
     RectBounds Bounds,
     RectBounds ClientBounds,
     WindowMode EstimatedMode,
-    nint MonitorHandle);
+    nint MonitorHandle,
+    bool IsMinimized = false);
 
 /// <summary>
 /// モニター情報。

@@ -102,4 +102,14 @@ public class WindowStyleHelperTests
         var empty = new HotkeyBinding(HotkeyAction.Restore, false, false, false, 0, string.Empty);
         Assert.Equal("未設定", empty.DisplayText);
     }
+
+    [Fact]
+    public void ShouldIncludeWindow_IncludesMinimizedAndLargeTitlelessGames()
+    {
+        var minimizedBounds = new RectBounds(-32000, -32000, -31840, -31972); // 160x28
+        Assert.True(WindowStyleHelper.ShouldIncludeWindow("60 Parsecs!", "60Parsecs", WS_VISIBLE, 0, minimizedBounds, 100, 200, isMinimized: true));
+
+        var largeBounds = new RectBounds(0, 0, 1920, 1080);
+        Assert.True(WindowStyleHelper.ShouldIncludeWindow("", "UnityGame", WS_VISIBLE | WS_POPUP, 0, largeBounds, 100, 200));
+    }
 }
